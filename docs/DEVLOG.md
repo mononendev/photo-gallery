@@ -202,3 +202,19 @@ album client (plan step 5) parses this; if it breaks, probe the live album again
 
 - OCSF4 (`RAW/Oak City Shred Fest/2024`) and OCSF5 (`.../2025`) have no analyzed photos in photosort
   (`no analyzed photos under ...`). They show album photos without labels until photosort analyzes those folders.
+
+### PostgreSQL 18 (2026-12-26, pg-l19o)
+
+- The shared cluster moves from PostgreSQL 16.15 to 18.6. The Go code, the SQL and pgx 5.13.0 work on both without a
+  change. `test-go` runs on 16 and 18 from the PostgreSQL apt repository, because Ubuntu 24.04 has only 16; drop 16
+  when the move is final.
+- `source_photos.search` says `STORED`, so the new `VIRTUAL` default of 18 does not apply to it.
+- Checked with synthetic data (36,400 sources, 21,472 photos) through PgBouncer in session mode: a schema from the
+  current release on 16.15, moved with `pg_dump`/`pg_restore` and with `pg_upgrade`. All 52 compared API responses
+  were equal on 16 and 18, and each search used the same index on both (`source_photos_search`,
+  `source_photos_keywords`, or a sequential scan for words that match about half of the rows).
+- The move: keep the libc provider and C.UTF-8, or the full-text index needs a `REINDEX`. Run `ANALYZE` after
+  `pg_restore`, which does not carry statistics. After `pg_upgrade`, `REINDEX` the two GIN indexes: it copies the index
+  files, and `VACUUM` before 16.16 and 18.7 can leave dead entries in them.
+- Rollback with `pg_dump` 18 into 16 reports one error, `unrecognized configuration parameter "transaction_timeout"`.
+  It is harmless; the rows and the indexes are complete.
