@@ -40,9 +40,11 @@ jobs:
       - name: Vet
         run: go vet ./...
       - name: Test
+        # -count=1: the runners share a Go cache, and both versions use the same database URL, so a cached result of one
+        # version would pass for the other.
         # The race detector needs cgo, and so a C compiler; the homelab runners don't all have one.
         run: |
-          if command -v gcc >/dev/null; then CGO_ENABLED=1 go test -race ./...; else go test ./...; fi
+          if command -v gcc >/dev/null; then CGO_ENABLED=1 go test -count=1 -race ./...; else go test -count=1 ./...; fi
 
   test-web:
     runs-on: [homelab]
