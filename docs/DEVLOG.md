@@ -202,3 +202,22 @@ album client (plan step 5) parses this; if it breaks, probe the live album again
 
 - OCSF4 (`RAW/Oak City Shred Fest/2024`) and OCSF5 (`.../2025`) have no analyzed photos in photosort
   (`no analyzed photos under ...`). They show album photos without labels until photosort analyzes those folders.
+
+### PostgreSQL 18 (2026-12-26, pg-l19o)
+
+- The shared cluster moves from PostgreSQL 16.15 to 18.6. The Go code, the SQL and pgx 5.13.0 work on both without a
+  change. `test-go` runs on 16 and 18 from the PostgreSQL apt repository, because Ubuntu 24.04 has only 16. CI gets the
+  latest minor versions (16.16 and 18.7 today); the runs below used 16.15 and 18.6. Drop 16 when the move is final.
+- Surprise: the first CI run on 18 did not run the store tests. The runners share a Go cache, and the test result of the
+  job on 16 was reused (`(cached)`), because both jobs have the same database URL. `go test -count=1` stops that.
+- `source_photos.search` says `STORED`, so the new `VIRTUAL` default of 18 does not apply to it.
+- Checked with synthetic data (36,400 sources, 21,472 photos) through PgBouncer in session mode: a schema from the
+  current release on 16.15, moved with `pg_dump`/`pg_restore` and with `pg_upgrade`. All 52 compared API responses
+  were equal on 16 and 18, and each search used the same index on both (`source_photos_search`,
+  `source_photos_keywords`, or a sequential scan for words that match most of the rows).
+- The move: keep the libc provider and C.UTF-8. Run `ANALYZE` after `pg_restore`; a default dump has no statistics.
+  After `pg_upgrade`, `REINDEX` the two GIN indexes: it copies the index files, and `VACUUM` before 16.16 and 18.7 can
+  leave dead entries in them. 18.6 still has that bug, so 18.7 is the better target.
+- Rollback into 16: use `pg_dump` and `pg_restore` of 18 (`pg_restore` of 16 cannot read the file), without
+  `--exit-on-error` and `--single-transaction`. It exits with 1 and reports one harmless error, `unrecognized
+  configuration parameter "transaction_timeout"`; the rows and the indexes are complete.
