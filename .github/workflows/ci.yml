@@ -36,7 +36,7 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "postgresql-$PG_MAJOR" >/dev/null
           sudo pg_ctlcluster "$PG_MAJOR" main status >/dev/null || sudo pg_ctlcluster "$PG_MAJOR" main start
           sudo -u postgres psql -q -c "ALTER USER postgres PASSWORD 'postgres'" -c "CREATE DATABASE gallery"
-          sudo -u postgres psql -At -c "SELECT version()"
+          psql "$GALLERY_TEST_PG" -At -c "SELECT version()"   # the server the tests use
       - name: Vet
         run: go vet ./...
       - name: Test
